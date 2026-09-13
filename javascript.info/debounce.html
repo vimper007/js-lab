@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debounce Execution Visualizer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Code:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card-bg: #1a1d27;
+      --border: #2e3346;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.2);
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --code-bg: #11141d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Google Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Grid Layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title .icon {
+      font-size: 16px;
+    }
+
+    /* Interactive Area */
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    button.trigger-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    button.trigger-btn:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    button.trigger-btn:active {
+      transform: translateY(0);
+    }
+
+    .reset-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 12px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .reset-btn:hover {
+      background: var(--border);
+      color: #fff;
+    }
+
+    /* Memory / Closure Box */
+    .state-box {
+      background: var(--code-bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 14px;
+    }
+
+    .var-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .var-line:last-child {
+      border-bottom: none;
+    }
+
+    .var-name {
+      color: #93c5fd;
+    }
+
+    .var-val {
+      font-weight: 700;
+    }
+
+    .val-null { color: var(--text-muted); }
+    .val-active { color: var(--warning); }
+    .val-fired { color: var(--success); }
+
+    /* Web API Timer Visualizer */
+    .timer-queue {
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .timer-item {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--warning);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: slideIn 0.2s ease;
+    }
+
+    .timer-item.cancelled {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: var(--danger);
+      opacity: 0.6;
+      text-decoration: line-through;
+      animation: fadeOut 0.4s ease forwards;
+    }
+
+    .timer-item.executed {
+      background: rgba(34, 197, 94, 0.1);
+      border-color: var(--success);
+    }
+
+    @keyframes slideIn {
+      from { transform: translateY(-10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Code Highlight Box */
+    .code-container {
+      background: var(--code-bg);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 13px;
+      line-height: 1.8;
+      overflow-x: auto;
+    }
+
+    .code-line {
+      padding: 2px 8px;
+      border-radius: 4px;
+      transition: background 0.2s ease;
+    }
+
+    .code-line.active {
+      background: rgba(59, 130, 246, 0.25);
+      border-left: 3px solid var(--accent);
+    }
+
+    .code-line.cancel-line.active {
+      background: rgba(239, 68, 68, 0.25);
+      border-left: 3px solid var(--danger);
+    }
+
+    .keyword { color: #f43f5e; }
+    .func { color: #60a5fa; }
+    .comment { color: #64748b; font-style: italic; }
+
+    /* Execution Log */
+    .log-box {
+      background: var(--code-bg);
+      border-radius: 8px;
+      padding: 12px;
+      height: 140px;
+      overflow-y: auto;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-entry {
+      color: var(--text-muted);
+    }
+
+    .log-entry.trigger { color: #60a5fa; }
+    .log-entry.cancel { color: #f87171; }
+    .log-entry.start { color: #fbbf24; }
+    .log-entry.exec { color: #4ade80; font-weight: bold; }
+
+    /* Explanation Breakdown */
+    .explanation-card {
+      grid-column: 1 / -1;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+    }
+
+    .explanation-card h2 {
+      font-size: 18px;
+      color: #fff;
+      margin-bottom: 12px;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .concept-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .concept-item {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: 8px;
+    }
+
+    .concept-item h3 {
+      font-size: 14px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .concept-item p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Debounce Execution Visualizer</h1>
+    <p class="subtitle">Click the button repeatedly to watch how Closure and clearTimeout control execution time.</p>
+  </header>
+
+  <div class="grid">
+    <!-- Left Column: Interactive Simulation -->
+    <div class="card">
+      <div class="card-title"><span class="icon">⚡</span> Simulation Controls</div>
+      
+      <div class="controls">
+        <button class="trigger-btn" id="triggerBtn">Click Event (Call Debounced Func)</button>
+        <button class="reset-btn" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="card-title" style="margin-top: 8px;"><span class="icon">📦</span> Closure Memory ("Vault")</div>
+      <div class="state-box">
+        <div class="var-line">
+          <span class="var-name">let timer</span>
+          <span class="var-val val-null" id="varTimerVal">undefined</span>
+        </div>
+        <div class="var-line">
+          <span class="var-name">Function Calls Count</span>
+          <span class="var-val" id="callCountVal">0</span>
+        </div>
+        <div class="var-line">
+          <span class="var-name">Actual Executions (func())</span>
+          <span class="var-val val-fired" id="execCountVal">0</span>
+        </div>
+      </div>
+
+      <div class="card-title"><span class="icon">⏳</span> Web API Timers (Browser Engine)</div>
+      <div class="timer-queue" id="timerQueue">
+        <p style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 20px;">No active timers running.</p>
+      </div>
+    </div>
+
+    <!-- Right Column: Code Line Highlight & Console -->
+    <div class="card">
+      <div class="card-title"><span class="icon">💻</span> Code Execution Trace</div>
+      
+      <div class="code-container">
+        <div class="code-line" id="line1"><span class="keyword">function</span> <span class="func">debounce</span>(func, wait) {</div>
+        <div class="code-line" id="line2">&nbsp;&nbsp;<span class="keyword">let</span> timer; <span class="comment">// 1. Closure Variable</span></div>
+        <div class="code-line" id="line3">&nbsp;&nbsp;<span class="keyword">return</span> <span class="keyword">function</span>() {</div>
+        <div class="code-line cancel-line" id="line4">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">clearTimeout</span>(timer); <span class="comment">// 2. Kill old timer!</span></div>
+        <div class="code-line" id="line5">&nbsp;&nbsp;&nbsp;&nbsp;timer = <span class="func">setTimeout</span>(() => <span class="func">func</span>(), wait); <span class="comment">// 3. Set new</span></div>
+        <div class="code-line" id="line6">&nbsp;&nbsp;};</div>
+        <div class="code-line" id="line7">}</div>
+      </div>
+
+      <div class="card-title"><span class="icon">📜</span> Real-Time Execution Log</div>
+      <div class="log-box" id="logBox">
+        <div class="log-entry">System ready. Click the trigger button to test...</div>
+      </div>
+    </div>
+
+    <!-- Full Width Explanation -->
+    <div class="explanation-card">
+      <h2>The 3 Pillars of Why This Works</h2>
+      <div class="concept-grid">
+        <div class="concept-item">
+          <h3>1. The Closure Vault</h3>
+          <p><code>let timer</code> is created ONCE when <code>debounce()</code> runs. The returned function holds a permanent reference to this exact variable in memory.</p>
+        </div>
+        <div class="concept-item">
+          <h3>2. Timer IDs (The Numbers)</h3>
+          <p><code>setTimeout</code> returns an integer ID (e.g. <code>101</code>). We store that ID in <code>timer</code> so we know which specific clock to destroy later.</p>
+        </div>
+        <div class="concept-item">
+          <h3>3. Cancellation First</h3>
+          <p>Before starting a new clock, <code>clearTimeout(timer)</code> tells the browser engine: "Cancel timer #101 immediately!" Then we create timer #102.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let timerId = null;
+  let timerCounter = 100;
+  let callCount = 0;
+  let execCount = 0;
+  let activeTimeout = null;
+
+  const triggerBtn = document.getElementById('triggerBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const varTimerVal = document.getElementById('varTimerVal');
+  const callCountVal = document.getElementById('callCountVal');
+  const execCountVal = document.getElementById('execCountVal');
+  const timerQueue = document.getElementById('timerQueue');
+  const logBox = document.getElementById('logBox');
+
+  function highlightLine(lineNum, delay = 300) {
+    document.querySelectorAll('.code-line').forEach(el => el.classList.remove('active'));
+    if (lineNum) {
+      const line = document.getElementById(`line${lineNum}`);
+      if (line) line.classList.add('active');
+    }
+  }
+
+  function addLog(msg, type = '') {
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    const timestamp = new Date().toLocaleTimeString().split(' ')[0];
+    entry.textContent = `[${timestamp}] ${msg}`;
+    logBox.appendChild(entry);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  triggerBtn.addEventListener('click', () => {
+    callCount++;
+    callCountVal.textContent = callCount;
+
+    addLog(`User clicked button! (Call #${callCount})`, 'trigger');
+
+    // Step 1: Line 4 - clearTimeout
+    highlightLine(4);
+    if (timerId !== null) {
+      addLog(`clearTimeout(${timerId}) called -> Killed Timer #${timerId}`, 'cancel');
+      clearTimeout(activeTimeout);
+      
+      const oldTimerEl = document.getElementById(`timer-${timerId}`);
+      if (oldTimerEl) {
+        oldTimerEl.classList.add('cancelled');
+        setTimeout(() => oldTimerEl.remove(), 400);
+      }
+    } else {
+      addLog(`clearTimeout(undefined) called -> Nothing to cancel`, 'cancel');
+    }
+
+    // Step 2: Line 5 - setTimeout
+    setTimeout(() => {
+      highlightLine(5);
+      timerCounter++;
+      const currentTimerId = timerCounter;
+      timerId = currentTimerId;
+
+      varTimerVal.textContent = `ID #${timerId}`;
+      varTimerVal.className = 'var-val val-active';
+
+      addLog(`setTimeout() created -> Assigned ID #${currentTimerId} (2000ms delay)`, 'start');
+
+      // Update UI Queue
+      timerQueue.innerHTML = `
+        <div class="timer-item" id="timer-${currentTimerId}">
+          <div>
+            <strong>Timer #${currentTimerId}</strong>
+            <div style="font-size: 11px; color: var(--text-muted);">Waiting 2.0s...</div>
+          </div>
+          <span style="color: var(--warning); font-size: 12px; font-weight: bold;">RUNNING</span>
+        </div>
+      `;
+
+      // Set actual JS timeout
+      activeTimeout = setTimeout(() => {
+        execCount++;
+        execCountVal.textContent = execCount;
+        addLog(`🎉 2000ms elapsed! Executed func() for Timer #${currentTimerId}!`, 'exec');
+        
+        varTimerVal.textContent = `Finished (#${currentTimerId})`;
+        varTimerVal.className = 'var-val val-fired';
+
+        const timerEl = document.getElementById(`timer-${currentTimerId}`);
+        if (timerEl) {
+          timerEl.className = 'timer-item executed';
+          timerEl.innerHTML = `
+            <div>
+              <strong>Timer #${currentTimerId}</strong>
+              <div style="font-size: 11px; color: var(--success);">Executed successfully!</div>
+            </div>
+            <span style="color: var(--success); font-size: 12px; font-weight: bold;">FIRED</span>
+          `;
+        }
+        highlightLine(null);
+      }, 2000);
+
+    }, 150);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    clearTimeout(activeTimeout);
+    timerId = null;
+    timerCounter = 100;
+    callCount = 0;
+    execCount = 0;
+
+    varTimerVal.textContent = 'undefined';
+    varTimerVal.className = 'var-val val-null';
+    callCountVal.textContent = '0';
+    execCountVal.textContent = '0';
+    
+    timerQueue.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center; margin-top: 20px;">No active timers running.</p>';
+    logBox.innerHTML = '<div class="log-entry">System reset. Ready...</div>';
+    highlightLine(null);
+  });
+</script>
+
+</body>
+</html>

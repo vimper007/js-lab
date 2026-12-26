@@ -15,3 +15,8 @@ document.addEventListener('click', clickHandler);
 
 waitThreeSeconds();
 console.log('finished execution');
+
+let a = '1' + '2'
+console.log(a)
+a= 1+2
+console.log(a)

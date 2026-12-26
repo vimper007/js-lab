@@ -1,5 +1,5 @@
-function greet(name) {
-    name = name || '<Your name here>';
+function greet(name = '<Your name here>') {
+    // name = name || '<Your name here>';
     console.log('Hello ' + name);    
 }
 
